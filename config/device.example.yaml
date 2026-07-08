@@ -1,0 +1,36 @@
+# OrangeCore ARM64 TextMode Kiosk MVP 设备配置样例
+# 生产设备请复制为 /opt/orangecore/config/device.yaml
+
+device:
+  id: "oc-arm64-kiosk-dev-001"
+  name: "OrangeCore ARM64 Kiosk Dev Board"
+  site: "lab"
+  role: "text-mode-kiosk-mvp"
+
+edge:
+  listen_addr: ":8080"
+  web_dir: "/opt/orangecore/web"
+  kiosk_url: "http://127.0.0.1:8080"
+
+kiosk:
+  user: "kiosk"
+  display: ":0"
+  vt: "vt1"
+  browser_candidates:
+    - "/usr/bin/chromium"
+    - "/usr/bin/chromium-browser"
+  chromium_flags:
+    - "--kiosk"
+    - "--no-first-run"
+    - "--disable-infobars"
+    - "--disable-session-crashed-bubble"
+    - "--disable-translate"
+    - "--disable-pinch"
+    - "--overscroll-history-navigation=0"
+    - "--autoplay-policy=no-user-gesture-required"
+
+systemd:
+  default_target: "multi-user.target"
+  required_services:
+    - "orangecore-edge.service"
+    - "orangecore-kiosk.service"

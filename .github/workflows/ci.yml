@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  web-build:
+    name: Web typecheck and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Typecheck web
+        run: npm run typecheck:web
+
+      - name: Build web
+        run: npm run build:web
+
+      - name: Upload web dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+
+  go-test:
+    name: Go test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/edge-go/go.mod
+
+      - name: Test edge service
+        working-directory: apps/edge-go
+        run: go test ./...
+
+  package-arm64:
+    name: Package linux arm64
+    runs-on: ubuntu-latest
+    needs: [web-build, go-test]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/edge-go/go.mod
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build web
+        run: npm run build:web
+
+      - name: Build edge service for linux arm64
+        run: npm run build:edge:arm64
+
+      - name: Assemble package
+        run: |
+          PACKAGE_ROOT="dist/orangecore-arm64-kiosk-mvp"
+          mkdir -p "$PACKAGE_ROOT/bin" "$PACKAGE_ROOT/web" "$PACKAGE_ROOT/config"
+          cp dist/orangecore-edge-linux-arm64 "$PACKAGE_ROOT/bin/orangecore-edge"
+          cp -R apps/web/dist/. "$PACKAGE_ROOT/web/"
+          cp config/device.example.yaml "$PACKAGE_ROOT/config/device.example.yaml"
+          cp -R deploy "$PACKAGE_ROOT/deploy"
+          cp -R scripts "$PACKAGE_ROOT/scripts"
+          cp -R docs "$PACKAGE_ROOT/docs"
+          cp README.md AGENTS.md package.json "$PACKAGE_ROOT/"
+          tar -czf dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz -C dist orangecore-arm64-kiosk-mvp
+
+      - name: Upload linux arm64 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: orangecore-arm64-kiosk-mvp-linux-arm64
+          path: dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz
