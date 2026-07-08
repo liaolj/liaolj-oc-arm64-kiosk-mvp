@@ -88,6 +88,13 @@ sudo bash scripts/arm64/setup-textmode-kiosk.sh
 sudo reboot
 ```
 
+`setup-textmode-kiosk.sh` 支持两种目录布局：
+
+- CI Artifact 布局：`bin/orangecore-edge` 与 `web/index.html`
+- 源码构建布局：`dist/orangecore-edge-linux-arm64` 与 `apps/web/dist/index.html`
+
+在 CI Artifact 部署场景下，不需要在设备端重新运行 `npm install`、`npm run build:web` 或 Go 编译命令。
+
 ## 4. 当前限制
 
 - CI 不会真实验证 ARM64 显示驱动、Chromium Kiosk 和触摸输入。

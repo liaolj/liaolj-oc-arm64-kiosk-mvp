@@ -50,9 +50,27 @@ apps/web/dist/
 dist/orangecore-edge-linux-arm64
 ```
 
+如果从 GitHub Actions 下载 Artifact，产物是：
+
+```text
+orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz
+```
+
+解压后的 CI 包目录为：
+
+```text
+orangecore-arm64-kiosk-mvp/
+  bin/orangecore-edge
+  web/
+  config/
+  deploy/
+  scripts/arm64/
+  docs/
+```
+
 ## 4. 安装设备依赖
 
-把项目复制到 ARM64 设备后执行：
+把源码目录或 CI 包解压目录复制到 ARM64 设备后执行：
 
 ```bash
 sudo bash scripts/arm64/install-device-deps.sh
@@ -69,6 +87,23 @@ sudo bash scripts/arm64/install-device-deps.sh
 - chromium 或 chromium-browser
 
 ## 5. 配置 TextMode Kiosk
+
+如果使用 GitHub Actions Artifact，先解压并进入目录：
+
+```bash
+tar -xzf orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz
+cd orangecore-arm64-kiosk-mvp
+```
+
+如果使用源码目录，需要先完成构建：
+
+```bash
+npm install
+npm run build:web
+npm run build:edge:arm64
+```
+
+然后执行安装：
 
 ```bash
 sudo bash scripts/arm64/setup-textmode-kiosk.sh
@@ -182,6 +217,24 @@ sudo systemctl enable --now lightdm
 ## 8. 手动安装路径
 
 如果不使用脚本，可以手动安装：
+
+CI Artifact 解压目录使用：
+
+```bash
+sudo mkdir -p /opt/orangecore/bin /opt/orangecore/web /opt/orangecore/config /opt/orangecore/docs
+sudo cp bin/orangecore-edge /opt/orangecore/bin/orangecore-edge
+sudo cp -R web/. /opt/orangecore/web/
+sudo cp config/device.example.yaml /opt/orangecore/config/device.yaml
+sudo cp deploy/scripts/orangecore-kiosk-browser.sh /usr/local/bin/orangecore-kiosk-browser.sh
+sudo cp deploy/systemd/orangecore-edge.service /etc/systemd/system/
+sudo cp deploy/systemd/orangecore-kiosk.service /etc/systemd/system/
+sudo chmod +x /opt/orangecore/bin/orangecore-edge /usr/local/bin/orangecore-kiosk-browser.sh
+sudo systemctl daemon-reload
+sudo systemctl set-default multi-user.target
+sudo systemctl enable orangecore-edge.service orangecore-kiosk.service
+```
+
+源码构建目录使用：
 
 ```bash
 sudo mkdir -p /opt/orangecore/bin /opt/orangecore/web /opt/orangecore/config /opt/orangecore/docs

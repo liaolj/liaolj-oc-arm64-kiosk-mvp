@@ -9,6 +9,54 @@ fi
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 APP_ROOT="/opt/orangecore"
 
+find_first_file() {
+  local candidate
+  for candidate in "$@"; do
+    if [ -f "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+find_first_web_dist() {
+  local candidate
+  for candidate in "$@"; do
+    if [ -f "$candidate/index.html" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+EDGE_BINARY="$(find_first_file \
+  "$REPO_ROOT/bin/orangecore-edge" \
+  "$REPO_ROOT/dist/orangecore-edge-linux-arm64" \
+  || true)"
+
+WEB_DIST="$(find_first_web_dist \
+  "$REPO_ROOT/web" \
+  "$REPO_ROOT/apps/web/dist" \
+  || true)"
+
+if [ -z "$EDGE_BINARY" ]; then
+  echo "ERROR: Edge binary not found." >&2
+  echo "Expected one of:" >&2
+  echo "  $REPO_ROOT/bin/orangecore-edge" >&2
+  echo "  $REPO_ROOT/dist/orangecore-edge-linux-arm64" >&2
+  exit 1
+fi
+
+if [ -z "$WEB_DIST" ]; then
+  echo "ERROR: Web dist not found." >&2
+  echo "Expected index.html in one of:" >&2
+  echo "  $REPO_ROOT/web" >&2
+  echo "  $REPO_ROOT/apps/web/dist" >&2
+  exit 1
+fi
+
 mkdir -p "$APP_ROOT/bin" "$APP_ROOT/web" "$APP_ROOT/config" "$APP_ROOT/docs"
 
 if ! id orangecore >/dev/null 2>&1; then
@@ -21,19 +69,11 @@ fi
 
 usermod -aG video,render,input,audio kiosk || true
 
-if [ -f "$REPO_ROOT/dist/orangecore-edge-linux-arm64" ]; then
-  install -m 0755 "$REPO_ROOT/dist/orangecore-edge-linux-arm64" "$APP_ROOT/bin/orangecore-edge"
-else
-  echo "WARN: dist/orangecore-edge-linux-arm64 not found. Build or copy it before enabling production service." >&2
-fi
+install -m 0755 "$EDGE_BINARY" "$APP_ROOT/bin/orangecore-edge"
 
-if [ -d "$REPO_ROOT/apps/web/dist" ]; then
-  rm -rf "$APP_ROOT/web"
-  mkdir -p "$APP_ROOT/web"
-  cp -R "$REPO_ROOT/apps/web/dist/." "$APP_ROOT/web/"
-else
-  echo "WARN: apps/web/dist not found. Run npm run build:web before production validation." >&2
-fi
+rm -rf "$APP_ROOT/web"
+mkdir -p "$APP_ROOT/web"
+cp -R "$WEB_DIST/." "$APP_ROOT/web/"
 
 cp "$REPO_ROOT/config/device.example.yaml" "$APP_ROOT/config/device.yaml"
 cp -R "$REPO_ROOT/docs/." "$APP_ROOT/docs/" 2>/dev/null || true
