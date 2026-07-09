@@ -203,7 +203,7 @@ Environment=ORANGECORE_EDGE_ADDR=127.0.0.1:8080
 PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run verify
 ```
 
-该命令会生成 `dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz`，可用 `tar -tzf` 检查包内结构。
+该命令会生成 `dist/orangecore-arm64-kiosk-mvp-linux-arm64-v<package.json version>.tar.gz`，可用 `tar -tzf` 检查包内结构。
 
 ### B19：设备端结果只停留在口头反馈
 

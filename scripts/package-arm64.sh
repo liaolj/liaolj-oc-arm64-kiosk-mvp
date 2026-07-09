@@ -3,9 +3,16 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_ROOT="$REPO_ROOT/dist/orangecore-arm64-kiosk-mvp"
-ARCHIVE_PATH="$REPO_ROOT/dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz"
 EDGE_BINARY="$REPO_ROOT/dist/orangecore-edge-linux-arm64"
 WEB_DIST="$REPO_ROOT/apps/web/dist"
+PACKAGE_VERSION="${ORANGECORE_PACKAGE_VERSION:-$(node -p "require('$REPO_ROOT/package.json').version")}"
+PACKAGE_NAME="orangecore-arm64-kiosk-mvp-linux-arm64-v$PACKAGE_VERSION"
+ARCHIVE_PATH="$REPO_ROOT/dist/$PACKAGE_NAME.tar.gz"
+
+if [ -z "$PACKAGE_VERSION" ]; then
+  echo "ERROR: Package version is empty." >&2
+  exit 1
+fi
 
 if [ ! -x "$EDGE_BINARY" ]; then
   echo "ERROR: linux/arm64 Edge binary not found: $EDGE_BINARY" >&2

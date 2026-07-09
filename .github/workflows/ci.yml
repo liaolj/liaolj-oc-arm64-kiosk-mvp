@@ -76,6 +76,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Read package version
+        id: package-version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Build web
         run: npm run build:web
 
@@ -83,10 +89,12 @@ jobs:
         run: npm run build:edge:arm64
 
       - name: Assemble package
+        env:
+          ORANGECORE_PACKAGE_VERSION: ${{ steps.package-version.outputs.version }}
         run: npm run package:arm64
 
       - name: Upload linux arm64 package
         uses: actions/upload-artifact@v4
         with:
-          name: orangecore-arm64-kiosk-mvp-linux-arm64
-          path: dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz
+          name: orangecore-arm64-kiosk-mvp-linux-arm64-v${{ steps.package-version.outputs.version }}
+          path: dist/orangecore-arm64-kiosk-mvp-linux-arm64-v${{ steps.package-version.outputs.version }}.tar.gz

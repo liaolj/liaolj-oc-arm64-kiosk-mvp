@@ -79,7 +79,7 @@ ARM64 产物默认输出到：
 
 ```text
 dist/orangecore-edge-linux-arm64
-dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz
+dist/orangecore-arm64-kiosk-mvp-linux-arm64-v0.1.0.tar.gz
 ```
 
 ## 设备端验证流程

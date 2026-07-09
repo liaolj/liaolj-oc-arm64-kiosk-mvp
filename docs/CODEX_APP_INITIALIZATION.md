@@ -50,7 +50,7 @@ npm ci
 npm run verify
 ```
 
-`npm run verify` 会执行 Web typecheck/build、Go test、linux/arm64 交叉编译，并生成 `dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz`。
+`npm run verify` 会执行 Web typecheck/build、Go test、linux/arm64 交叉编译，并生成 `dist/orangecore-arm64-kiosk-mvp-linux-arm64-v<package.json version>.tar.gz`。
 
 如果只验证 Go：
 

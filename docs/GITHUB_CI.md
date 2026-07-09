@@ -73,10 +73,16 @@ orangecore-arm64-kiosk-mvp/
 
 其中 `scripts/arm64/collect-acceptance-evidence.sh` 用于设备重启后收集验收证据，便于把真实 ARM64 结果回传到仓库文档。
 
-最终 Artifact：
+最终 Artifact 名称带版本号，版本号来自根目录 `package.json`：
 
 ```text
-orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz
+orangecore-arm64-kiosk-mvp-linux-arm64-v<version>
+```
+
+Artifact 内的部署包文件名同样带版本号，例如当前版本为 `0.1.0` 时：
+
+```text
+orangecore-arm64-kiosk-mvp-linux-arm64-v0.1.0.tar.gz
 ```
 
 `npm run package:arm64` 使用 `scripts/package-arm64.sh` 组装本地与 CI 共用的目录结构。该脚本只负责打包，执行前需要先完成 `npm run build:web` 和 `npm run build:edge:arm64`。
@@ -86,7 +92,8 @@ orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz
 在 ARM64 设备上解压：
 
 ```bash
-tar -xzf orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz
+VERSION=0.1.0
+tar -xzf "orangecore-arm64-kiosk-mvp-linux-arm64-v${VERSION}.tar.gz"
 cd orangecore-arm64-kiosk-mvp
 sudo bash scripts/arm64/install-device-deps.sh
 sudo bash scripts/arm64/setup-textmode-kiosk.sh

@@ -105,7 +105,7 @@ sudo bash scripts/arm64/check-device.sh
 - [x] 本地 Go test 通过。Codex 执行环境使用 `PATH="/Users/tuanwa/.local/go/bin:$PATH"` 找到 Go。
 - [x] linux/arm64 交叉编译通过。Codex 执行环境使用 `PATH="/Users/tuanwa/.local/go/bin:$PATH"` 找到 Go。
 - [x] CI 工作流存在且逻辑完整，已使用 `npm ci`、Web build、Go test、linux/arm64 package 三阶段。
-- [x] 本地 ARM64 package 可生成，产物为 `dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz`。
+- [x] 本地 ARM64 package 可生成，产物为 `dist/orangecore-arm64-kiosk-mvp-linux-arm64-v<package.json version>.tar.gz`。
 - [x] `setup-textmode-kiosk.sh` 生产模式下对缺失 Edge/Web 构建产物硬失败。
 - [x] `orangecore-kiosk-browser.sh` 启动 Chromium 前等待 `/api/health` 就绪。
 - [x] Web Demo 在 `1280x720` 与 `1024x768` 视口下浏览器渲染可完整显示。
@@ -131,7 +131,7 @@ PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run verify
 curl -fsS http://127.0.0.1:18080/api/health
 curl -fsS http://127.0.0.1:18080/api/device/status
 file dist/orangecore-edge-linux-arm64
-tar -tzf dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz | head
+tar -tzf dist/orangecore-arm64-kiosk-mvp-linux-arm64-v0.1.0.tar.gz | head
 ```
 
 说明：`go --version` 不是 Go CLI 的合法参数，正确命令是 `go version`。当前交互式 shell 中 `which go` 指向 `/Users/tuanwa/.local/go/bin/go`，Codex 执行环境未自动带上该路径，所以验证命令显式补充了 `PATH`。
