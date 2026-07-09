@@ -38,9 +38,10 @@ orangecore-kiosk.service  active
 在开发机或 CI 上执行：
 
 ```bash
-npm install
+npm ci
 npm run build:web
 npm run build:edge:arm64
+npm run package:arm64
 ```
 
 产物：
@@ -55,6 +56,8 @@ dist/orangecore-edge-linux-arm64
 ```text
 orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz
 ```
+
+本地 `npm run package:arm64` 与 GitHub Actions 使用同一个打包脚本，都会生成上述 tar.gz。
 
 解压后的 CI 包目录为：
 
@@ -98,7 +101,7 @@ cd orangecore-arm64-kiosk-mvp
 如果使用源码目录，需要先完成构建：
 
 ```bash
-npm install
+npm ci
 npm run build:web
 npm run build:edge:arm64
 ```
@@ -108,6 +111,16 @@ npm run build:edge:arm64
 ```bash
 sudo bash scripts/arm64/setup-textmode-kiosk.sh
 ```
+
+默认是生产模式：如果缺少 `bin/orangecore-edge` / `dist/orangecore-edge-linux-arm64`，或缺少 `web/index.html` / `apps/web/dist/index.html`，脚本会硬失败，不会启用不可运行的 systemd 服务。
+
+仅诊断 Edge 服务时，可显式允许缺少 Web dist：
+
+```bash
+sudo bash scripts/arm64/setup-textmode-kiosk.sh --diagnostic-allow-missing-web
+```
+
+该模式仍然要求 Edge 二进制存在；浏览器会看到 Edge Service 内置诊断页，不代表 Kiosk Demo 验收通过。
 
 该脚本会：
 
@@ -121,6 +134,7 @@ sudo bash scripts/arm64/setup-textmode-kiosk.sh
 8. 禁用 Display Manager。
 9. 设置默认启动目标为 `multi-user.target`。
 10. 禁用睡眠/休眠。
+11. 记录安装前的 `systemctl get-default` 与 `display-manager.service` 状态到 `/opt/orangecore/docs/install-state.txt`。
 
 然后重启：
 
@@ -135,6 +149,14 @@ sudo reboot
 ```bash
 sudo bash scripts/arm64/check-device.sh
 ```
+
+如需保存可回传的验收记录，再执行：
+
+```bash
+sudo bash scripts/arm64/collect-acceptance-evidence.sh
+```
+
+该脚本会在 `/opt/orangecore/docs/acceptance-evidence-*.md` 中记录系统、service、API、日志、依赖和手工目视检查表。它不会代替目视确认，仍需人工填写“是否不进入桌面”“是否显示 Demo”“回滚命令是否适配当前 Display Manager”等结果。
 
 手动检查：
 
@@ -189,7 +211,24 @@ npm run build:web
 sudo bash scripts/arm64/setup-textmode-kiosk.sh
 ```
 
-### 7.3 禁用桌面后需要回滚
+### 7.3 Kiosk 反复重启
+
+`orangecore-kiosk-browser.sh` 会在启动 Chromium 前等待 Edge 健康检查：
+
+```bash
+curl -fsS http://127.0.0.1:8080/api/health
+```
+
+如果 60 秒内未就绪，Kiosk service 会退出并由 systemd 重启。优先检查：
+
+```bash
+journalctl -u orangecore-edge.service -b --no-pager
+journalctl -u orangecore-kiosk.service -b --no-pager
+systemctl cat orangecore-edge.service
+ls -la /opt/orangecore/bin /opt/orangecore/web
+```
+
+### 7.4 禁用桌面后需要回滚
 
 执行：
 
@@ -265,3 +304,4 @@ sudo systemctl enable orangecore-edge.service orangecore-kiosk.service
 | 触摸/鼠标 |  | 正常/异常 |
 | 中文字体 |  | 正常/异常 |
 | 断电重启恢复 |  | 正常/异常 |
+| 验收证据文件 |  | `/opt/orangecore/docs/acceptance-evidence-*.md` |

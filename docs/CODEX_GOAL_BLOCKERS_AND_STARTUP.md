@@ -44,6 +44,12 @@ npm run test:edge
 npm run build:edge:arm64
 ```
 
+本机当前补充记录：交互式 shell 中 `which go` 为 `/Users/tuanwa/.local/go/bin/go`，正确版本命令是 `go version`。如果 Agent 执行环境仍提示找不到 Go，可显式前置：
+
+```bash
+PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run verify
+```
+
 ### B3：Node/npm 依赖尚未安装
 
 影响：Web typecheck/build 失败，CI 初次运行也可能没有 lockfile。
@@ -144,6 +150,73 @@ git push -u origin main
 影响：Codex 可能顺手引入数据库、MQTT、Docker、UI 大改，导致 MVP 失控。
 
 处理：Goal Prompt 必须明确“不做”范围，并要求所有偏离范围的想法只写入后续建议，不进入本轮实现。
+
+### B13：本地存在 lockfile，CI 仍使用 npm install
+
+影响：CI 与本地依赖解析可能不一致。
+
+处理：已生成 `package-lock.json` 后，CI 使用 `npm ci`。本地验证也优先使用：
+
+```bash
+npm ci
+npm run typecheck:web
+npm run build:web
+```
+
+### B14：Edge 仅需本机访问却监听所有网卡
+
+影响：Kiosk MVP 的 Edge API 可能被局域网访问，扩大调试面。
+
+处理：生产 systemd 模板使用：
+
+```ini
+Environment=ORANGECORE_EDGE_ADDR=127.0.0.1:8080
+```
+
+开发机仍可按需用 `--addr :8080` 或环境变量显式暴露。
+
+### B15：Kiosk 运行时目录不可用
+
+影响：Chromium 可能因为 `XDG_RUNTIME_DIR` 缺失或权限错误启动失败。
+
+处理：`orangecore-kiosk.service` 使用 `RuntimeDirectory=orangecore-kiosk` 与 `XDG_RUNTIME_DIR=/run/orangecore-kiosk`，并由启动脚本检查目录权限。
+
+### B16：Chromium 被误以 root 启动
+
+影响：违反 Phase 0 边界，且 Chromium sandbox 行为不可靠。
+
+处理：`orangecore-kiosk-browser.sh` 在 UID 为 0 时直接退出；systemd 模板固定 `User=kiosk`。
+
+### B17：设备端检查只提示 WARN，无法作为验收
+
+影响：服务未启动、Web 产物缺失或 API 不通时仍可能被误认为通过。
+
+处理：`scripts/arm64/check-device.sh` 已将默认 target、两个 systemd 服务 active、Edge 二进制、Web `index.html`、`/api/health`、`/api/device/status` 作为硬检查；显示设备节点和用户组保留为风险提示。
+
+### B18：CI 打包逻辑与本地打包逻辑漂移
+
+影响：本地验证通过，但 GitHub Actions 组装出的 Artifact 结构不同。
+
+处理：CI 与本地都使用 `scripts/package-arm64.sh`。本地完整验证命令为：
+
+```bash
+PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run verify
+```
+
+该命令会生成 `dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz`，可用 `tar -tzf` 检查包内结构。
+
+### B19：设备端结果只停留在口头反馈
+
+影响：真实 ARM64 验收无法复核，后续 Agent 难以判断是设备、驱动、service 还是文档问题。
+
+处理：设备重启后执行：
+
+```bash
+sudo bash scripts/arm64/check-device.sh
+sudo bash scripts/arm64/collect-acceptance-evidence.sh
+```
+
+第二个脚本会输出 `/opt/orangecore/docs/acceptance-evidence-*.md`，其中包含 systemd、API、日志和手工目视检查表。
 
 ## 3. 可以交给 Codex 在 Goal 内自动处理的点
 

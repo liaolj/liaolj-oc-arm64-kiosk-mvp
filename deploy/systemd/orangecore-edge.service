@@ -9,16 +9,20 @@ Type=simple
 User=orangecore
 Group=orangecore
 WorkingDirectory=/opt/orangecore
-Environment=ORANGECORE_EDGE_ADDR=:8080
+Environment=ORANGECORE_EDGE_ADDR=127.0.0.1:8080
 Environment=ORANGECORE_WEB_DIR=/opt/orangecore/web
 Environment=ORANGECORE_KIOSK_URL=http://127.0.0.1:8080
 ExecStart=/opt/orangecore/bin/orangecore-edge --addr ${ORANGECORE_EDGE_ADDR} --web ${ORANGECORE_WEB_DIR} --kiosk-url ${ORANGECORE_KIOSK_URL}
 Restart=always
 RestartSec=3
+StartLimitIntervalSec=60
+StartLimitBurst=10
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=true
+RestrictSUIDSGID=true
+LockPersonality=true
 ReadWritePaths=/opt/orangecore
 
 [Install]

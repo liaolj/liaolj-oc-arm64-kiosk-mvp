@@ -1,14 +1,14 @@
 [Unit]
 Description=OrangeCore Chromium Kiosk
 Documentation=file:/opt/orangecore/docs/ARM64_DEVICE_SETUP.md
-After=network-online.target orangecore-edge.service
-Wants=network-online.target
+After=orangecore-edge.service systemd-user-sessions.service
 Requires=orangecore-edge.service
 
 [Service]
 Type=simple
 User=kiosk
 Group=kiosk
+SupplementaryGroups=video render input audio
 PAMName=login
 TTYPath=/dev/tty1
 TTYReset=yes
@@ -20,11 +20,18 @@ StandardError=journal
 WorkingDirectory=/home/kiosk
 Environment=HOME=/home/kiosk
 Environment=DISPLAY=:0
-Environment=XDG_RUNTIME_DIR=/run/user/%U
+Environment=XDG_RUNTIME_DIR=/run/orangecore-kiosk
 Environment=ORANGECORE_KIOSK_URL=http://127.0.0.1:8080
+Environment=ORANGECORE_HEALTH_URL=http://127.0.0.1:8080/api/health
 ExecStart=/usr/bin/xinit /usr/local/bin/orangecore-kiosk-browser.sh -- :0 vt1 -keeptty -nolisten tcp
 Restart=always
 RestartSec=3
+StartLimitIntervalSec=60
+StartLimitBurst=10
+RuntimeDirectory=orangecore-kiosk
+RuntimeDirectoryMode=0700
+StateDirectory=orangecore-kiosk
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target

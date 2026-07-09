@@ -74,7 +74,7 @@ systemd multi-user.target
 开发机验证：
 
 ```bash
-npm install
+npm ci
 npm run verify
 ```
 
@@ -100,14 +100,43 @@ sudo bash scripts/arm64/check-device.sh
 
 满足以下条件后，Phase 0 可标记完成：
 
-- [ ] 本地 Web build 通过。
-- [ ] 本地 Go test 通过。
-- [ ] linux/arm64 交叉编译通过。
-- [ ] CI 工作流存在且逻辑完整。
+- [x] 本地 Web typecheck 通过。
+- [x] 本地 Web build 通过。
+- [x] 本地 Go test 通过。Codex 执行环境使用 `PATH="/Users/tuanwa/.local/go/bin:$PATH"` 找到 Go。
+- [x] linux/arm64 交叉编译通过。Codex 执行环境使用 `PATH="/Users/tuanwa/.local/go/bin:$PATH"` 找到 Go。
+- [x] CI 工作流存在且逻辑完整，已使用 `npm ci`、Web build、Go test、linux/arm64 package 三阶段。
+- [x] 本地 ARM64 package 可生成，产物为 `dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz`。
+- [x] `setup-textmode-kiosk.sh` 生产模式下对缺失 Edge/Web 构建产物硬失败。
+- [x] `orangecore-kiosk-browser.sh` 启动 Chromium 前等待 `/api/health` 就绪。
+- [x] Web Demo 在 `1280x720` 与 `1024x768` 视口下浏览器渲染可完整显示。
+- [x] 设备端验收证据采集脚本存在，可生成 `/opt/orangecore/docs/acceptance-evidence-*.md`。
 - [ ] ARM64 设备重启后不进入桌面。
 - [ ] ARM64 设备自动显示 Kiosk 页面。
 - [ ] `/api/health` 返回正常。
 - [ ] 回滚命令经过文档确认。
+
+## 本轮本地执行记录
+
+已通过：
+
+```bash
+npm ci
+npm run typecheck:web
+npm run build:web
+bash -n deploy/scripts/orangecore-kiosk-browser.sh scripts/arm64/install-device-deps.sh scripts/arm64/setup-textmode-kiosk.sh scripts/arm64/check-device.sh
+bash -n scripts/arm64/collect-acceptance-evidence.sh scripts/package-arm64.sh
+PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run test:edge
+PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run build:edge:arm64
+PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run verify
+curl -fsS http://127.0.0.1:18080/api/health
+curl -fsS http://127.0.0.1:18080/api/device/status
+file dist/orangecore-edge-linux-arm64
+tar -tzf dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz | head
+```
+
+说明：`go --version` 不是 Go CLI 的合法参数，正确命令是 `go version`。当前交互式 shell 中 `which go` 指向 `/Users/tuanwa/.local/go/bin/go`，Codex 执行环境未自动带上该路径，所以验证命令显式补充了 `PATH`。
+
+浏览器渲染检查使用本机 Google Chrome/Playwright 访问本地 Edge Service，已确认 `1280x720` 与 `1024x768` 视口没有关键内容裁切。
 
 ## 明确不做
 

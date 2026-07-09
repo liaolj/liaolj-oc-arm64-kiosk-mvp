@@ -23,7 +23,7 @@
 执行：
 
 ```bash
-npm install
+npm ci
 npm run typecheck:web
 npm run build:web
 ```
@@ -49,6 +49,7 @@ go test ./...
 
 ```bash
 npm run build:edge:arm64
+npm run package:arm64
 ```
 
 等价的 Go 原生命令为：
@@ -70,11 +71,15 @@ orangecore-arm64-kiosk-mvp/
   └─ docs/
 ```
 
+其中 `scripts/arm64/collect-acceptance-evidence.sh` 用于设备重启后收集验收证据，便于把真实 ARM64 结果回传到仓库文档。
+
 最终 Artifact：
 
 ```text
 orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz
 ```
+
+`npm run package:arm64` 使用 `scripts/package-arm64.sh` 组装本地与 CI 共用的目录结构。该脚本只负责打包，执行前需要先完成 `npm run build:web` 和 `npm run build:edge:arm64`。
 
 ## 3. 设备端使用 Artifact
 
@@ -92,6 +97,12 @@ sudo reboot
 
 - CI Artifact 布局：`bin/orangecore-edge` 与 `web/index.html`
 - 源码构建布局：`dist/orangecore-edge-linux-arm64` 与 `apps/web/dist/index.html`
+
+生产模式下，缺少上述 Edge 二进制或 Web `index.html` 会直接失败，不会启用不可运行服务。仅排查 Edge 服务诊断页时，才使用：
+
+```bash
+sudo bash scripts/arm64/setup-textmode-kiosk.sh --diagnostic-allow-missing-web
+```
 
 在 CI Artifact 部署场景下，不需要在设备端重新运行 `npm install`、`npm run build:web` 或 Go 编译命令。
 

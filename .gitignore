@@ -26,6 +26,9 @@ pnpm-debug.log*
 
 # Codex / local handoff artifacts generated during sessions
 .ai-bridge/pro-context.md
+.ai-bridge/implementation-diff.patch
+.ai-bridge/execution-log.jsonl
+.ai-bridge/session-log.jsonl
 .ai-bridge/codexpro-self-test.md
 
 # Go

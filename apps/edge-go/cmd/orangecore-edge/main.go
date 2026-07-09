@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -107,7 +108,8 @@ func staticOrDiagnosticHandler(webDir string) http.HandlerFunc {
 			return
 		}
 
-		requestedPath := filepath.Join(webDir, filepath.Clean(r.URL.Path))
+		cleanURLPath := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+		requestedPath := filepath.Join(webDir, filepath.FromSlash(cleanURLPath))
 		if info, err := os.Stat(requestedPath); err == nil && !info.IsDir() {
 			fileServer.ServeHTTP(w, r)
 			return

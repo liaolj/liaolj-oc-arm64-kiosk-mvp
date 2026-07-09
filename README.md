@@ -41,7 +41,7 @@ ARM64 Linux
 ## 本地开发
 
 ```bash
-npm install
+npm ci
 npm run dev:web
 ```
 
@@ -54,17 +54,32 @@ go run ./cmd/orangecore-edge --addr :8080 --web ../web/dist
 
 如果前端还没有构建，Go 服务会返回一个最小诊断页，API 仍可使用。
 
+## 环境预检
+
+本仓库应在 Git 工作区中执行；本轮预检结果：
+
+| 项目 | 状态 |
+|---|---|
+| Git 仓库 | 已确认，当前分支 `main` |
+| Node/npm | 已确认，本地为 Node `v24.17.0`、npm `11.13.0` |
+| npm 依赖 | 已确认，`npm ci` 可通过 |
+| package-lock.json | 已生成并应随代码提交 |
+| Go | 已确认，`/Users/tuanwa/.local/go/bin/go version` 为 `go1.26.5 darwin/arm64`；注意命令是 `go version`，不是 `go --version` |
+
 ## 构建
 
 ```bash
+npm run typecheck:web
 npm run build:web
 npm run build:edge:arm64
+npm run package:arm64
 ```
 
 ARM64 产物默认输出到：
 
 ```text
 dist/orangecore-edge-linux-arm64
+dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz
 ```
 
 ## 设备端验证流程
@@ -73,7 +88,9 @@ dist/orangecore-edge-linux-arm64
 2. 禁用 Display Manager。
 3. 设置系统默认启动到 `multi-user.target`。
 4. 安装 `orangecore-edge.service` 和 `orangecore-kiosk.service`。
-5. 重启设备，验证是否直接进入 Kiosk 页面。
+5. `orangecore-kiosk-browser.sh` 会等待 `http://127.0.0.1:8080/api/health` 就绪后再启动 Chromium。
+6. 重启设备，验证是否直接进入 Kiosk 页面。
+7. 执行 `sudo bash scripts/arm64/check-device.sh` 和 `sudo bash scripts/arm64/collect-acceptance-evidence.sh`，保存设备端验收记录。
 
 详细步骤见：
 
@@ -90,3 +107,35 @@ dist/orangecore-edge-linux-arm64
 - 屏幕自动进入 OrangeCore Kiosk Demo。
 - `/api/health` 返回 `ok`。
 - 断电重启后可自动恢复界面。
+
+## 当前本地验证结果
+
+已通过：
+
+```bash
+npm ci
+npm run typecheck:web
+npm run build:web
+bash -n deploy/scripts/orangecore-kiosk-browser.sh scripts/arm64/install-device-deps.sh scripts/arm64/setup-textmode-kiosk.sh scripts/arm64/check-device.sh
+```
+
+已通过：
+
+```bash
+PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run test:edge
+PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run build:edge:arm64
+PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run verify
+```
+
+`npm run verify` 会执行 Web typecheck/build、Go test、linux/arm64 交叉编译，并生成本地 ARM64 部署包。
+
+已补充浏览器渲染检查：用本机 Google Chrome/Playwright 打开本地 Edge Service，确认 `/api/health`、`/api/device/status` 可访问，且 Kiosk 页面在 `1280x720` 与 `1024x768` 视口下完整显示。
+
+说明：当前 Codex 执行环境未自动包含 `/Users/tuanwa/.local/go/bin`，因此 Go 相关验证使用了显式 `PATH` 前缀。用户交互式 shell 中可直接运行：
+
+```bash
+go version
+npm run test:edge
+npm run build:edge:arm64
+npm run verify
+```

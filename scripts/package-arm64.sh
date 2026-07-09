@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PACKAGE_ROOT="$REPO_ROOT/dist/orangecore-arm64-kiosk-mvp"
+ARCHIVE_PATH="$REPO_ROOT/dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz"
+EDGE_BINARY="$REPO_ROOT/dist/orangecore-edge-linux-arm64"
+WEB_DIST="$REPO_ROOT/apps/web/dist"
+
+if [ ! -x "$EDGE_BINARY" ]; then
+  echo "ERROR: linux/arm64 Edge binary not found: $EDGE_BINARY" >&2
+  echo "Run: npm run build:edge:arm64" >&2
+  exit 1
+fi
+
+if [ ! -f "$WEB_DIST/index.html" ]; then
+  echo "ERROR: Web dist not found: $WEB_DIST/index.html" >&2
+  echo "Run: npm run build:web" >&2
+  exit 1
+fi
+
+rm -rf "$PACKAGE_ROOT"
+mkdir -p "$PACKAGE_ROOT/bin" "$PACKAGE_ROOT/web" "$PACKAGE_ROOT/config" "$PACKAGE_ROOT/scripts"
+
+install -m 0755 "$EDGE_BINARY" "$PACKAGE_ROOT/bin/orangecore-edge"
+cp -R "$WEB_DIST/." "$PACKAGE_ROOT/web/"
+cp "$REPO_ROOT/config/device.example.yaml" "$PACKAGE_ROOT/config/device.example.yaml"
+cp -R "$REPO_ROOT/deploy" "$PACKAGE_ROOT/deploy"
+cp -R "$REPO_ROOT/scripts/arm64" "$PACKAGE_ROOT/scripts/arm64"
+cp -R "$REPO_ROOT/docs" "$PACKAGE_ROOT/docs"
+cp "$REPO_ROOT/README.md" "$REPO_ROOT/AGENTS.md" "$REPO_ROOT/package.json" "$PACKAGE_ROOT/"
+if [ -f "$REPO_ROOT/package-lock.json" ]; then
+  cp "$REPO_ROOT/package-lock.json" "$PACKAGE_ROOT/package-lock.json"
+fi
+
+tar -czf "$ARCHIVE_PATH" -C "$REPO_ROOT/dist" orangecore-arm64-kiosk-mvp
+echo "Created $ARCHIVE_PATH"

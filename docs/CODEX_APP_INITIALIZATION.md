@@ -46,9 +46,11 @@ Codex APP 在 Phase 0 中只允许做：
 ## 4. 本地验证命令
 
 ```bash
-npm install
+npm ci
 npm run verify
 ```
+
+`npm run verify` 会执行 Web typecheck/build、Go test、linux/arm64 交叉编译，并生成 `dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz`。
 
 如果只验证 Go：
 
@@ -78,6 +80,7 @@ sudo reboot
 
 ```bash
 sudo bash scripts/arm64/check-device.sh
+sudo bash scripts/arm64/collect-acceptance-evidence.sh
 ```
 
 ## 6. Codex APP 推荐 Prompt
@@ -93,7 +96,7 @@ sudo bash scripts/arm64/check-device.sh
 1. 不扩展 MES 业务功能。
 2. 不引入数据库、MQTT、Docker/K3s、OTA。
 3. 优先修复构建、脚本、systemd、CI 和文档一致性。
-4. 保证 npm run verify 可以在开发机通过。
+4. 在开发机具备 Go 1.22+ 时保证 npm run verify 可以通过；缺 Go 时必须明确记录阻塞并交给 CI/具备 Go 的机器验证。
 5. 保证 GitHub Actions 能生成 linux/arm64 包。
 6. 输出最后的验证结果、变更清单、设备端下一步操作。
 ```

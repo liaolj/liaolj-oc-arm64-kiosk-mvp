@@ -19,9 +19,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Typecheck web
         run: npm run typecheck:web
@@ -63,6 +65,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -70,7 +74,7 @@ jobs:
           go-version-file: apps/edge-go/go.mod
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build web
         run: npm run build:web
@@ -79,17 +83,7 @@ jobs:
         run: npm run build:edge:arm64
 
       - name: Assemble package
-        run: |
-          PACKAGE_ROOT="dist/orangecore-arm64-kiosk-mvp"
-          mkdir -p "$PACKAGE_ROOT/bin" "$PACKAGE_ROOT/web" "$PACKAGE_ROOT/config"
-          cp dist/orangecore-edge-linux-arm64 "$PACKAGE_ROOT/bin/orangecore-edge"
-          cp -R apps/web/dist/. "$PACKAGE_ROOT/web/"
-          cp config/device.example.yaml "$PACKAGE_ROOT/config/device.example.yaml"
-          cp -R deploy "$PACKAGE_ROOT/deploy"
-          cp -R scripts "$PACKAGE_ROOT/scripts"
-          cp -R docs "$PACKAGE_ROOT/docs"
-          cp README.md AGENTS.md package.json "$PACKAGE_ROOT/"
-          tar -czf dist/orangecore-arm64-kiosk-mvp-linux-arm64.tar.gz -C dist orangecore-arm64-kiosk-mvp
+        run: npm run package:arm64
 
       - name: Upload linux arm64 package
         uses: actions/upload-artifact@v4
