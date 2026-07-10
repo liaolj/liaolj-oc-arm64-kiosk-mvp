@@ -3,9 +3,13 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['*']
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   web-build:
@@ -57,6 +61,8 @@ jobs:
     name: Package linux arm64
     runs-on: ubuntu-latest
     needs: [web-build, go-test]
+    outputs:
+      version: ${{ steps.package-version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -88,13 +94,76 @@ jobs:
       - name: Build edge service for linux arm64
         run: npm run build:edge:arm64
 
-      - name: Assemble package
+      - name: Assemble install packages
         env:
           ORANGECORE_PACKAGE_VERSION: ${{ steps.package-version.outputs.version }}
         run: npm run package:arm64
+
+      - name: Verify install packages
+        env:
+          PACKAGE_VERSION: ${{ steps.package-version.outputs.version }}
+        run: |
+          deb="dist/orangecore-arm64-kiosk-mvp_${PACKAGE_VERSION}_arm64.deb"
+          package_root="$(mktemp -d)"
+
+          test "$(dpkg-deb --field "$deb" Architecture)" = "arm64"
+          test "$(dpkg-deb --field "$deb" Version)" = "$PACKAGE_VERSION"
+          dpkg-deb --extract "$deb" "$package_root"
+          test -x "$package_root/opt/orangecore/bin/orangecore-edge"
+          test -f "$package_root/opt/orangecore/web/index.html"
+          test "$(cat "$package_root/opt/orangecore/VERSION")" = "$PACKAGE_VERSION"
+          cd dist
+          sha256sum --check "orangecore-arm64-kiosk-mvp-linux-arm64-v${PACKAGE_VERSION}.sha256"
 
       - name: Upload linux arm64 package
         uses: actions/upload-artifact@v4
         with:
           name: orangecore-arm64-kiosk-mvp-linux-arm64-v${{ steps.package-version.outputs.version }}
-          path: dist/orangecore-arm64-kiosk-mvp-linux-arm64-v${{ steps.package-version.outputs.version }}.tar.gz
+          path: |
+            dist/orangecore-arm64-kiosk-mvp_${{ steps.package-version.outputs.version }}_arm64.deb
+            dist/orangecore-arm64-kiosk-mvp-linux-arm64-v${{ steps.package-version.outputs.version }}.tar.gz
+            dist/orangecore-arm64-kiosk-mvp-linux-arm64-v${{ steps.package-version.outputs.version }}.sha256
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    needs: package-arm64
+    permissions:
+      contents: write
+    steps:
+      - name: Validate tag matches package version
+        env:
+          PACKAGE_VERSION: ${{ needs.package-arm64.outputs.version }}
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          if [ "$tag_version" != "$PACKAGE_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $PACKAGE_VERSION" >&2
+            exit 1
+          fi
+
+      - name: Download packaged files
+        uses: actions/download-artifact@v4
+        with:
+          name: orangecore-arm64-kiosk-mvp-linux-arm64-v${{ needs.package-arm64.outputs.version }}
+          path: release
+
+      - name: Create release and upload install packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_VERSION: ${{ needs.package-arm64.outputs.version }}
+        run: |
+          deb="release/orangecore-arm64-kiosk-mvp_${PACKAGE_VERSION}_arm64.deb"
+          archive="release/orangecore-arm64-kiosk-mvp-linux-arm64-v${PACKAGE_VERSION}.tar.gz"
+          checksums="release/orangecore-arm64-kiosk-mvp-linux-arm64-v${PACKAGE_VERSION}.sha256"
+
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$deb" "$archive" "$checksums" \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$deb" "$archive" "$checksums" \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag \
+              --generate-notes \
+              --title "OrangeCore ARM64 Kiosk v${PACKAGE_VERSION}"
+          fi

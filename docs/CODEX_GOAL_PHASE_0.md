@@ -90,10 +90,10 @@ npm run build:edge:arm64
 设备端验证：
 
 ```bash
-sudo bash scripts/arm64/install-device-deps.sh
-sudo bash scripts/arm64/setup-textmode-kiosk.sh
+VERSION=0.2.0
+sudo apt install "./orangecore-arm64-kiosk-mvp_${VERSION}_arm64.deb"
 sudo reboot
-sudo bash scripts/arm64/check-device.sh
+sudo orangecore-kiosk-check
 ```
 
 ## 结束条件
@@ -105,7 +105,8 @@ sudo bash scripts/arm64/check-device.sh
 - [x] 本地 Go test 通过。Codex 执行环境使用 `PATH="/Users/tuanwa/.local/go/bin:$PATH"` 找到 Go。
 - [x] linux/arm64 交叉编译通过。Codex 执行环境使用 `PATH="/Users/tuanwa/.local/go/bin:$PATH"` 找到 Go。
 - [x] CI 工作流存在且逻辑完整，已使用 `npm ci`、Web build、Go test、linux/arm64 package 三阶段。
-- [x] 本地 ARM64 package 可生成，产物为 `dist/orangecore-arm64-kiosk-mvp-linux-arm64-v<package.json version>.tar.gz`。
+- [x] 本地 ARM64 package 可生成 `.deb`、tar.gz 和 SHA-256 校验文件。
+- [x] 推送同版本 Tag 时，CI 会创建 GitHub Release 并上传安装包。
 - [x] `setup-textmode-kiosk.sh` 生产模式下对缺失 Edge/Web 构建产物硬失败。
 - [x] `orangecore-kiosk-browser.sh` 启动 Chromium 前等待 `/api/health` 就绪。
 - [x] Web Demo 在 `1280x720` 与 `1024x768` 视口下浏览器渲染可完整显示。
@@ -131,7 +132,8 @@ PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run verify
 curl -fsS http://127.0.0.1:18080/api/health
 curl -fsS http://127.0.0.1:18080/api/device/status
 file dist/orangecore-edge-linux-arm64
-tar -tzf dist/orangecore-arm64-kiosk-mvp-linux-arm64-v0.1.0.tar.gz | head
+docker run --rm -v "$PWD:/workspace" -w /workspace ubuntu:24.04 dpkg-deb --info dist/orangecore-arm64-kiosk-mvp_0.2.0_arm64.deb
+tar -tzf dist/orangecore-arm64-kiosk-mvp-linux-arm64-v0.2.0.tar.gz | head
 ```
 
 说明：`go --version` 不是 Go CLI 的合法参数，正确命令是 `go version`。当前交互式 shell 中 `which go` 指向 `/Users/tuanwa/.local/go/bin/go`，Codex 执行环境未自动带上该路径，所以验证命令显式补充了 `PATH`。

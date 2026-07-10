@@ -66,4 +66,4 @@ if [ "$failures" -gt 0 ]; then
 fi
 
 echo "Device check finished. Hard failures: 0, warnings: $warnings"
-echo "For a shareable acceptance record, run: sudo bash scripts/arm64/collect-acceptance-evidence.sh"
+echo "For a shareable acceptance record, run: sudo orangecore-kiosk-collect-evidence"

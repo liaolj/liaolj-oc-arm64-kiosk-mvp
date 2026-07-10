@@ -43,7 +43,7 @@ cd apps/edge-go
 go test ./...
 ```
 
-### 2.3 ARM64 Package
+### 2.3 ARM64 Install Package
 
 执行：
 
@@ -73,59 +73,85 @@ orangecore-arm64-kiosk-mvp/
 
 其中 `scripts/arm64/collect-acceptance-evidence.sh` 用于设备重启后收集验收证据，便于把真实 ARM64 结果回传到仓库文档。
 
-最终 Artifact 名称带版本号，版本号来自根目录 `package.json`：
+CI 同时生成三类交付文件，版本号来自根目录 `package.json`：
 
 ```text
-orangecore-arm64-kiosk-mvp-linux-arm64-v<version>
+orangecore-arm64-kiosk-mvp_<version>_arm64.deb
+orangecore-arm64-kiosk-mvp-linux-arm64-v<version>.tar.gz
+orangecore-arm64-kiosk-mvp-linux-arm64-v<version>.sha256
 ```
 
-Artifact 内的部署包文件名同样带版本号，例如当前版本为 `0.1.0` 时：
+当前版本为 `0.2.0` 时：
 
 ```text
-orangecore-arm64-kiosk-mvp-linux-arm64-v0.1.0.tar.gz
+orangecore-arm64-kiosk-mvp_0.2.0_arm64.deb
+orangecore-arm64-kiosk-mvp-linux-arm64-v0.2.0.tar.gz
+orangecore-arm64-kiosk-mvp-linux-arm64-v0.2.0.sha256
 ```
 
-`npm run package:arm64` 使用 `scripts/package-arm64.sh` 组装本地与 CI 共用的目录结构。该脚本只负责打包，执行前需要先完成 `npm run build:web` 和 `npm run build:edge:arm64`。
+`.deb` 是 Ubuntu 24.04 ARM64 的主安装包；`.tar.gz` 保留为调试和手动恢复路径。`npm run package:arm64` 会构建两种包并生成校验文件，执行前需要先完成 `npm run build:web` 和 `npm run build:edge:arm64`。
 
-## 3. 设备端使用 Artifact
+## 3. 设备端直接安装
 
-在 ARM64 设备上解压：
+从 GitHub Release 下载 `.deb` 后，在 ARM64 设备上执行：
 
 ```bash
-VERSION=0.1.0
-tar -xzf "orangecore-arm64-kiosk-mvp-linux-arm64-v${VERSION}.tar.gz"
-cd orangecore-arm64-kiosk-mvp
-sudo bash scripts/arm64/install-device-deps.sh
-sudo bash scripts/arm64/setup-textmode-kiosk.sh
+VERSION=0.2.0
+grep "orangecore-arm64-kiosk-mvp_${VERSION}_arm64.deb" \
+  "orangecore-arm64-kiosk-mvp-linux-arm64-v${VERSION}.sha256" | sha256sum -c -
+sudo apt install "./orangecore-arm64-kiosk-mvp_${VERSION}_arm64.deb"
 sudo reboot
+sudo orangecore-kiosk-check
 ```
 
-`setup-textmode-kiosk.sh` 支持两种目录布局：
+必须使用 `apt install ./...deb`，不要只用 `dpkg -i`，因为 `apt` 会同时解析并安装 Xorg、xinit、字体等系统依赖。安装包会：
 
-- CI Artifact 布局：`bin/orangecore-edge` 与 `web/index.html`
-- 源码构建布局：`dist/orangecore-edge-linux-arm64` 与 `apps/web/dist/index.html`
+- 安装 Edge 二进制、Web 静态资源、systemd units 和验收命令。
+- 创建非 root 的 `orangecore` 与 `kiosk` 用户。
+- 禁用 Display Manager，设置 `multi-user.target`。
+- 启用 `orangecore-edge.service` 与 `orangecore-kiosk.service`。
+- 保留设备已有的 `/opt/orangecore/config/device.yaml`，升级时不覆盖。
 
-生产模式下，缺少上述 Edge 二进制或 Web `index.html` 会直接失败，不会启用不可运行服务。仅排查 Edge 服务诊断页时，才使用：
+Ubuntu 24.04 的 Chromium 可能由系统以 Snap 形式提供。CI 安装包将浏览器声明为推荐依赖；安装后必须确认：
 
 ```bash
-sudo bash scripts/arm64/setup-textmode-kiosk.sh --diagnostic-allow-missing-web
+command -v chromium || command -v chromium-browser
 ```
 
-在 CI Artifact 部署场景下，不需要在设备端重新运行 `npm install`、`npm run build:web` 或 Go 编译命令。
+设备端不需要 Node.js、npm 或 Go。
 
-## 4. 当前限制
+## 4. Tag 与 GitHub Release
+
+推送 Tag 时，CI 会先校验 Tag 与 `package.json` 版本一致。以下两种 Tag 都可用于版本 `0.2.0`：
+
+```text
+0.2.0
+v0.2.0
+```
+
+校验、构建和打包全部成功后，`Publish GitHub Release` job 会创建 GitHub Release。Release 页面将显示该 Tag，并包含 `.deb`、`.tar.gz` 和 `.sha256` 三个可下载文件。普通 `main` push 只生成 Actions Artifact，不创建 Release。
+
+推荐发布顺序：
+
+```bash
+npm run verify
+git tag -a 0.2.0 -m "OrangeCore ARM64 Kiosk 0.2.0"
+git push origin main
+git push origin 0.2.0
+```
+
+## 5. 当前限制
 
 - CI 不会真实验证 ARM64 显示驱动、Chromium Kiosk 和触摸输入。
 - CI 只验证可构建、可打包。
 - 设备端 systemd 验证必须在真实 ARM64 板子上完成。
 
-## 5. 后续增强
+## 6. 后续增强
 
 后续可以增加：
 
 - QEMU smoke test。
 - ShellCheck。
 - systemd-analyze verify。
-- Release 自动上传。
 - OTA 包签名。
 - 多设备型号矩阵构建。

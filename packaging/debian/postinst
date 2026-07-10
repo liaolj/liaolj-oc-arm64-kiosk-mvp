@@ -1,0 +1,56 @@
+#!/bin/sh
+set -eu
+
+APP_ROOT=/opt/orangecore
+STATE_DIR=/var/lib/orangecore-kiosk
+STATE_FILE="$STATE_DIR/install-state"
+
+if [ "$1" != "configure" ]; then
+  exit 0
+fi
+
+mkdir -p "$STATE_DIR" "$APP_ROOT/config" "$APP_ROOT/docs"
+
+if [ ! -f "$STATE_FILE" ]; then
+  {
+    printf 'default_target=%s\n' "$(systemctl get-default 2>/dev/null || printf unknown)"
+    printf 'display_manager_enabled=%s\n' "$(systemctl is-enabled display-manager.service 2>/dev/null || printf unavailable)"
+    printf 'display_manager_active=%s\n' "$(systemctl is-active display-manager.service 2>/dev/null || printf inactive)"
+  } > "$STATE_FILE"
+fi
+
+if ! getent passwd orangecore >/dev/null 2>&1; then
+  adduser --system --group --home "$APP_ROOT" --no-create-home orangecore
+fi
+
+if ! getent passwd kiosk >/dev/null 2>&1; then
+  adduser --disabled-password --gecos '' kiosk
+fi
+
+for group_name in video render input audio; do
+  if getent group "$group_name" >/dev/null 2>&1; then
+    adduser kiosk "$group_name" >/dev/null
+  fi
+done
+
+if [ ! -f "$APP_ROOT/config/device.yaml" ]; then
+  cp "$APP_ROOT/config/device.example.yaml" "$APP_ROOT/config/device.yaml"
+fi
+
+{
+  printf 'installedAt=%s\n' "$(date -Is)"
+  printf 'packageVersion=%s\n' "$(cat "$APP_ROOT/VERSION" 2>/dev/null || printf unknown)"
+  printf 'machine=%s\n' "$(uname -a)"
+} > "$APP_ROOT/docs/package-install-state.txt"
+
+systemctl daemon-reload
+systemctl disable display-manager.service >/dev/null 2>&1 || true
+systemctl set-default multi-user.target >/dev/null
+systemctl enable orangecore-edge.service orangecore-kiosk.service >/dev/null
+systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target >/dev/null 2>&1 || true
+
+if ! command -v chromium >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1; then
+  echo "WARNING: Chromium is not installed. Install chromium-browser before rebooting." >&2
+fi
+
+echo "OrangeCore kiosk installed. Reboot the device, then run: sudo orangecore-kiosk-check"

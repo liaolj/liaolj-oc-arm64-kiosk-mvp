@@ -1,7 +1,7 @@
 {
   "name": "orangecore-arm64-textmode-kiosk-mvp",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OrangeCore ARM64 TextMode Chromium Kiosk MVP",
   "workspaces": [
     "apps/web"
@@ -13,7 +13,10 @@
     "build:edge": "cd apps/edge-go && go build -o ../../dist/orangecore-edge ./cmd/orangecore-edge",
     "build:edge:arm64": "mkdir -p dist && cd apps/edge-go && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o ../../dist/orangecore-edge-linux-arm64 ./cmd/orangecore-edge",
     "test:edge": "cd apps/edge-go && go test ./...",
-    "package:arm64": "bash scripts/package-arm64.sh",
+    "package:archive:arm64": "bash scripts/package-arm64.sh",
+    "package:deb:arm64": "bash scripts/package-deb-arm64.sh",
+    "package:checksums": "bash scripts/generate-package-checksums.sh",
+    "package:arm64": "npm run package:archive:arm64 && npm run package:deb:arm64 && npm run package:checksums",
     "build": "npm run build:web && npm run build:edge:arm64",
     "verify": "npm run typecheck:web && npm run build:web && npm run test:edge && npm run build:edge:arm64 && npm run package:arm64"
   },

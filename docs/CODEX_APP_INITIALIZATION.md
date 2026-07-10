@@ -50,7 +50,7 @@ npm ci
 npm run verify
 ```
 
-`npm run verify` 会执行 Web typecheck/build、Go test、linux/arm64 交叉编译，并生成 `dist/orangecore-arm64-kiosk-mvp-linux-arm64-v<package.json version>.tar.gz`。
+`npm run verify` 会执行 Web typecheck/build、Go test、linux/arm64 交叉编译，并生成 Ubuntu 24.04 ARM64 `.deb`、tar.gz 和 SHA-256 校验文件。
 
 如果只验证 Go：
 
@@ -71,16 +71,16 @@ npm run build:web
 在 ARM64 设备上：
 
 ```bash
-sudo bash scripts/arm64/install-device-deps.sh
-sudo bash scripts/arm64/setup-textmode-kiosk.sh
+VERSION=0.2.0
+sudo apt install "./orangecore-arm64-kiosk-mvp_${VERSION}_arm64.deb"
 sudo reboot
 ```
 
 重启后：
 
 ```bash
-sudo bash scripts/arm64/check-device.sh
-sudo bash scripts/arm64/collect-acceptance-evidence.sh
+sudo orangecore-kiosk-check
+sudo orangecore-kiosk-collect-evidence
 ```
 
 ## 6. Codex APP 推荐 Prompt

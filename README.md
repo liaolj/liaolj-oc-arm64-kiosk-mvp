@@ -79,18 +79,30 @@ ARM64 产物默认输出到：
 
 ```text
 dist/orangecore-edge-linux-arm64
-dist/orangecore-arm64-kiosk-mvp-linux-arm64-v0.1.0.tar.gz
+dist/orangecore-arm64-kiosk-mvp_0.2.0_arm64.deb
+dist/orangecore-arm64-kiosk-mvp-linux-arm64-v0.2.0.tar.gz
+dist/orangecore-arm64-kiosk-mvp-linux-arm64-v0.2.0.sha256
 ```
+
+Ubuntu 24.04 ARM64 设备优先使用 `.deb` 安装包：
+
+```bash
+sudo apt install ./orangecore-arm64-kiosk-mvp_0.2.0_arm64.deb
+sudo reboot
+sudo orangecore-kiosk-check
+```
+
+推送与 `package.json` 版本一致的 Tag（`0.2.0` 或 `v0.2.0`）后，GitHub Actions 会自动创建对应 GitHub Release，并把 `.deb`、`.tar.gz` 和 SHA-256 校验文件放到 Release Assets。
 
 ## 设备端验证流程
 
-1. 在 ARM64 设备上安装最小依赖。
-2. 禁用 Display Manager。
-3. 设置系统默认启动到 `multi-user.target`。
-4. 安装 `orangecore-edge.service` 和 `orangecore-kiosk.service`。
+1. 从 GitHub Release 下载 Ubuntu 24.04 ARM64 `.deb`。
+2. 使用 `sudo apt install ./orangecore-arm64-kiosk-mvp_<version>_arm64.deb` 安装。
+3. 安装包自动禁用 Display Manager 并设置 `multi-user.target`。
+4. 安装包自动启用 `orangecore-edge.service` 和 `orangecore-kiosk.service`。
 5. `orangecore-kiosk-browser.sh` 会等待 `http://127.0.0.1:8080/api/health` 就绪后再启动 Chromium。
 6. 重启设备，验证是否直接进入 Kiosk 页面。
-7. 执行 `sudo bash scripts/arm64/check-device.sh` 和 `sudo bash scripts/arm64/collect-acceptance-evidence.sh`，保存设备端验收记录。
+7. 执行 `sudo orangecore-kiosk-check` 和 `sudo orangecore-kiosk-collect-evidence`，保存设备端验收记录。
 
 详细步骤见：
 

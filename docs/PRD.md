@@ -79,7 +79,8 @@ Phase 0 不做以下内容：
 - CI 能运行 Web typecheck/build。
 - CI 能运行 Go test。
 - CI 能交叉编译 `orangecore-edge-linux-arm64`。
-- CI 能生成包含 binary、web、deploy、config、docs 的 tar.gz 包。
+- CI 能生成 Ubuntu 24.04 ARM64 可直接安装的 `.deb`，并保留包含 binary、web、deploy、config、docs 的 tar.gz 包。
+- 推送与 `package.json` 版本一致的 Tag 后，CI 自动创建 GitHub Release 并上传安装包。
 
 ## 7. 功能范围
 

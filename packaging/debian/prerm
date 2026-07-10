@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+case "$1" in
+  remove|deconfigure)
+    systemctl disable --now orangecore-kiosk.service orangecore-edge.service >/dev/null 2>&1 || true
+    ;;
+esac
+
+exit 0

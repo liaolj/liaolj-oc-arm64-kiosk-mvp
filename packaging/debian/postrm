@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+
+STATE_FILE=/var/lib/orangecore-kiosk/install-state
+
+case "$1" in
+  remove|purge)
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl unmask sleep.target suspend.target hibernate.target hybrid-sleep.target >/dev/null 2>&1 || true
+
+    if [ -f "$STATE_FILE" ]; then
+      # The state file contains only values written by postinst.
+      . "$STATE_FILE"
+      if [ "${default_target:-unknown}" != "unknown" ]; then
+        systemctl set-default "$default_target" >/dev/null 2>&1 || true
+      fi
+      case "${display_manager_enabled:-unavailable}" in
+        enabled|enabled-runtime|linked|linked-runtime|alias)
+          systemctl enable display-manager.service >/dev/null 2>&1 || true
+          ;;
+      esac
+      if [ "${display_manager_active:-inactive}" = "active" ]; then
+        systemctl start display-manager.service >/dev/null 2>&1 || true
+      fi
+    fi
+    ;;
+esac
+
+if [ "$1" = "purge" ]; then
+  rm -rf /var/lib/orangecore-kiosk
+  rm -f /opt/orangecore/config/device.yaml /opt/orangecore/docs/package-install-state.txt
+fi
+
+exit 0
