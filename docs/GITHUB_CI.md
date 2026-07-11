@@ -25,6 +25,7 @@
 ```bash
 npm ci
 npm run typecheck:web
+npm run test:web
 npm run build:web
 ```
 
@@ -41,7 +42,11 @@ apps/web/dist/
 ```bash
 cd apps/edge-go
 go test ./...
+go test ./... -run '^TestIOLibNABIContract$' -count=1
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./...
 ```
+
+ABI 契约测试固定校验 BL237 v1 shared-memory layout、边界和 N2161 拓扑解析。ARM64 构建显式关闭 CGO，确保产物不依赖设备端 libc 或厂商动态库。
 
 ### 2.3 ARM64 Install Package
 
@@ -66,6 +71,7 @@ orangecore-arm64-kiosk-mvp/
   ├─ bin/orangecore-edge
   ├─ web/
   ├─ config/device.example.yaml
+  ├─ config/io.env.example
   ├─ deploy/
   ├─ scripts/arm64/
   └─ docs/
@@ -81,22 +87,22 @@ orangecore-arm64-kiosk-mvp-linux-arm64-v<version>.tar.gz
 orangecore-arm64-kiosk-mvp-linux-arm64-v<version>.sha256
 ```
 
-当前版本为 `0.2.0` 时：
+当前版本为 `0.3.1` 时：
 
 ```text
-orangecore-arm64-kiosk-mvp_0.2.0_arm64.deb
-orangecore-arm64-kiosk-mvp-linux-arm64-v0.2.0.tar.gz
-orangecore-arm64-kiosk-mvp-linux-arm64-v0.2.0.sha256
+orangecore-arm64-kiosk-mvp_0.3.1_arm64.deb
+orangecore-arm64-kiosk-mvp-linux-arm64-v0.3.1.tar.gz
+orangecore-arm64-kiosk-mvp-linux-arm64-v0.3.1.sha256
 ```
 
-`.deb` 是 Ubuntu 24.04 ARM64 的主安装包；`.tar.gz` 保留为调试和手动恢复路径。`npm run package:arm64` 会构建两种包并生成校验文件，执行前需要先完成 `npm run build:web` 和 `npm run build:edge:arm64`。
+`.deb` 是 ARM64 Linux 的主安装包，CI 在 Ubuntu 24.04 环境组装和检查；`.tar.gz` 保留为调试和手动恢复路径。`npm run package:arm64` 会构建两种包并生成校验文件，执行前需要先完成 `npm run build:web` 和 `npm run build:edge:arm64`。
 
 ## 3. 设备端直接安装
 
 从 GitHub Release 下载 `.deb` 后，在 ARM64 设备上执行：
 
 ```bash
-VERSION=0.2.0
+VERSION=0.3.1
 grep "orangecore-arm64-kiosk-mvp_${VERSION}_arm64.deb" \
   "orangecore-arm64-kiosk-mvp-linux-arm64-v${VERSION}.sha256" | sha256sum -c -
 sudo apt install "./orangecore-arm64-kiosk-mvp_${VERSION}_arm64.deb"
@@ -111,8 +117,10 @@ sudo orangecore-kiosk-check
 - 禁用 Display Manager，设置 `multi-user.target`。
 - 启用 `orangecore-edge.service` 与 `orangecore-kiosk.service`。
 - 保留设备已有的 `/opt/orangecore/config/device.yaml`，升级时不覆盖。
+- 安装 `io.env.example`，但不创建有效 `io.env`，IO 写入默认 disabled。
+- 不包含、不覆盖、不重启厂商 `ion`、`iolibn` 或 `iolibn.service`。
 
-Ubuntu 24.04 的 Chromium 可能由系统以 Snap 形式提供。CI 安装包将浏览器声明为推荐依赖；安装后必须确认：
+Ubuntu 的 Chromium 可能由系统以 Snap 形式提供。CI 安装包将浏览器声明为推荐依赖；安装后必须确认：
 
 ```bash
 command -v chromium || command -v chromium-browser
@@ -122,11 +130,11 @@ command -v chromium || command -v chromium-browser
 
 ## 4. Tag 与 GitHub Release
 
-推送 Tag 时，CI 会先校验 Tag 与 `package.json` 版本一致。以下两种 Tag 都可用于版本 `0.2.0`：
+推送 Tag 时，CI 会先校验 Tag 与 `package.json` 版本一致。以下两种 Tag 都可用于版本 `0.3.1`：
 
 ```text
-0.2.0
-v0.2.0
+0.3.1
+v0.3.1
 ```
 
 校验、构建和打包全部成功后，`Publish GitHub Release` job 会创建 GitHub Release。Release 页面将显示该 Tag，并包含 `.deb`、`.tar.gz` 和 `.sha256` 三个可下载文件。普通 `main` push 只生成 Actions Artifact，不创建 Release。
@@ -135,15 +143,16 @@ v0.2.0
 
 ```bash
 npm run verify
-git tag -a 0.2.0 -m "OrangeCore ARM64 Kiosk 0.2.0"
+git tag -a 0.3.1 -m "OrangeCore ARM64 Kiosk 0.3.1"
 git push origin main
-git push origin 0.2.0
+git push origin 0.3.1
 ```
 
 ## 5. 当前限制
 
 - CI 不会真实验证 ARM64 显示驱动、Chromium Kiosk 和触摸输入。
-- CI 只验证可构建、可打包。
+- CI 只验证 ABI fixture、纯 Go ARM64 构建、包结构和静态安全边界，不附加真实 SysV segment。
+- CI 不执行任何 DO 写入，也不把 command state 当作物理反馈。
 - 设备端 systemd 验证必须在真实 ARM64 板子上完成。
 
 ## 6. 后续增强

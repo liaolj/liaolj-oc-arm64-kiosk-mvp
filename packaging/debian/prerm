@@ -4,6 +4,9 @@ set -eu
 case "$1" in
   remove|deconfigure)
     systemctl disable --now orangecore-kiosk.service orangecore-edge.service >/dev/null 2>&1 || true
+    if [ -f /opt/orangecore/config/io.env ]; then
+      mv -f /opt/orangecore/config/io.env /opt/orangecore/config/io.env.disabled-on-remove
+    fi
     ;;
 esac
 

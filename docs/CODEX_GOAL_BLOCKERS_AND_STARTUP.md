@@ -1,6 +1,6 @@
 # Codex Goal 阻塞点清单与一次性启动指南
 
-本文档用于在 Codex APP 中启动 `Phase 0：ARM64 TextMode Kiosk Boot MVP` 前，先清掉高概率阻塞点，并提供一个可直接复制使用的 Goal Meta Prompt。
+本文档用于在 Codex APP 中启动 `Phase 0.3：ARM64 TextMode Kiosk + N2161 DO Test` 前，先清掉高概率阻塞点，并提供一个可直接复制使用的 Goal Meta Prompt。
 
 ## 1. 结论
 
@@ -217,6 +217,12 @@ sudo bash scripts/arm64/collect-acceptance-evidence.sh
 ```
 
 第二个脚本会输出 `/opt/orangecore/docs/acceptance-evidence-*.md`，其中包含 systemd、API、日志和手工目视检查表。
+
+### B20：把 SysV command state 当作物理反馈
+
+影响：共享内存中的 `0/1` 只能证明 OrangeCore 命令路径，不能证明端子电压、继电器或执行器已经处于安全状态。
+
+处理：安装后保持 `ORANGECORE_IO_ENABLED=false`，先验证 `/api/io/status` 的 SHM/peer/topology 只读状态。只有在生产负载隔离且确认 `0` 为安全 OFF 后，才启用最小地址白名单。ABI、模块或 segment 不匹配时必须 fail closed，不得以 root、修改 IPC 权限或更改 ftok 参数绕过。
 
 ## 3. 可以交给 Codex 在 Goal 内自动处理的点
 

@@ -131,6 +131,9 @@ if [ -n "$WEB_DIST" ]; then
 fi
 
 cp "$REPO_ROOT/config/device.example.yaml" "$APP_ROOT/config/device.yaml"
+if [ -f "$REPO_ROOT/config/io.env.example" ]; then
+  install -m 0644 "$REPO_ROOT/config/io.env.example" "$APP_ROOT/config/io.env.example"
+fi
 cp -R "$REPO_ROOT/docs/." "$APP_ROOT/docs/" 2>/dev/null || true
 {
   echo "installedAt=$(date -Is)"

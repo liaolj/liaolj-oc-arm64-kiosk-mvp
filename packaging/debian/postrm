@@ -28,7 +28,7 @@ esac
 
 if [ "$1" = "purge" ]; then
   rm -rf /var/lib/orangecore-kiosk
-  rm -f /opt/orangecore/config/device.yaml /opt/orangecore/docs/package-install-state.txt
+  rm -f /opt/orangecore/config/device.yaml /opt/orangecore/config/io.env /opt/orangecore/config/io.env.disabled-on-remove /opt/orangecore/docs/package-install-state.txt
 fi
 
 exit 0

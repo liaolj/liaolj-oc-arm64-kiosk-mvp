@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   web-build:
-    name: Web typecheck and build
+    name: Web typecheck, test and build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -31,6 +31,9 @@ jobs:
 
       - name: Typecheck web
         run: npm run typecheck:web
+
+      - name: Test web
+        run: npm run test:web
 
       - name: Build web
         run: npm run build:web
@@ -56,6 +59,29 @@ jobs:
       - name: Test edge service
         working-directory: apps/edge-go
         run: go test ./...
+
+      - name: Race-test edge state machine
+        working-directory: apps/edge-go
+        run: go test -race ./...
+
+      - name: Verify iolibn shared-memory ABI contract
+        working-directory: apps/edge-go
+        run: |
+          tests="$(go test ./... -list '^TestIOLibNABIContract$')"
+          printf '%s\n' "$tests"
+          printf '%s\n' "$tests" | grep -q '^TestIOLibNABIContract$'
+          go test ./... -run '^TestIOLibNABIContract$' -count=1
+
+      - name: Compile pure Go linux arm64 edge
+        working-directory: apps/edge-go
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
+            go build -trimpath -o /tmp/orangecore-edge-linux-arm64 ./cmd/orangecore-edge
+          file /tmp/orangecore-edge-linux-arm64 | grep -q 'ARM aarch64'
+          if readelf -d /tmp/orangecore-edge-linux-arm64 2>/dev/null | grep -q NEEDED; then
+            echo "ARM64 Edge binary unexpectedly has dynamic dependencies" >&2
+            exit 1
+          fi
 
   package-arm64:
     name: Package linux arm64
@@ -104,14 +130,35 @@ jobs:
           PACKAGE_VERSION: ${{ steps.package-version.outputs.version }}
         run: |
           deb="dist/orangecore-arm64-kiosk-mvp_${PACKAGE_VERSION}_arm64.deb"
+          archive="dist/orangecore-arm64-kiosk-mvp-linux-arm64-v${PACKAGE_VERSION}.tar.gz"
           package_root="$(mktemp -d)"
+          control_root="$(mktemp -d)"
 
           test "$(dpkg-deb --field "$deb" Architecture)" = "arm64"
           test "$(dpkg-deb --field "$deb" Version)" = "$PACKAGE_VERSION"
           dpkg-deb --extract "$deb" "$package_root"
+          dpkg-deb --control "$deb" "$control_root"
           test -x "$package_root/opt/orangecore/bin/orangecore-edge"
           test -f "$package_root/opt/orangecore/web/index.html"
+          test -f "$package_root/opt/orangecore/config/io.env.example"
+          test ! -e "$package_root/opt/orangecore/config/io.env"
+          grep -q '^ORANGECORE_IO_ENABLED=false$' "$package_root/opt/orangecore/config/io.env.example"
           test "$(cat "$package_root/opt/orangecore/VERSION")" = "$PACKAGE_VERSION"
+          grep -q '^After=.*iolibn.service' "$package_root/lib/systemd/system/orangecore-edge.service"
+          ! grep -Eq '^PrivateIPC=(true|yes|1)$' "$package_root/lib/systemd/system/orangecore-edge.service"
+          grep -q '^EnvironmentFile=-/opt/orangecore/config/io.env$' "$package_root/lib/systemd/system/orangecore-edge.service"
+          ! grep -q '^Requires=.*iolibn.service' "$package_root/lib/systemd/system/orangecore-edge.service"
+          test ! -e "$package_root/usr/sbin/ion"
+          test ! -e "$package_root/usr/sbin/iolibn"
+          test ! -e "$package_root/etc/systemd/system/iolibn.service"
+          grep -q 'io.env.disabled-on-remove' "$control_root/prerm"
+          tar -tzf "$archive" | grep -q 'config/io.env.example'
+          ! tar -tzf "$archive" | grep -q 'config/io.env$'
+          ! tar -tzf "$archive" | grep -Eq '(^|/)bl237/|(^|/)usr/sbin/(ion|iolibn)$'
+          if readelf -d "$package_root/opt/orangecore/bin/orangecore-edge" 2>/dev/null | grep -q NEEDED; then
+            echo "Packaged ARM64 Edge binary unexpectedly has dynamic dependencies" >&2
+            exit 1
+          fi
           cd dist
           sha256sum --check "orangecore-arm64-kiosk-mvp-linux-arm64-v${PACKAGE_VERSION}.sha256"
 

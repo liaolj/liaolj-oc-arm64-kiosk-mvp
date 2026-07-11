@@ -32,6 +32,7 @@ mkdir -p "$PACKAGE_ROOT/bin" "$PACKAGE_ROOT/web" "$PACKAGE_ROOT/config" "$PACKAG
 install -m 0755 "$EDGE_BINARY" "$PACKAGE_ROOT/bin/orangecore-edge"
 cp -R "$WEB_DIST/." "$PACKAGE_ROOT/web/"
 cp "$REPO_ROOT/config/device.example.yaml" "$PACKAGE_ROOT/config/device.example.yaml"
+cp "$REPO_ROOT/config/io.env.example" "$PACKAGE_ROOT/config/io.env.example"
 cp -R "$REPO_ROOT/deploy" "$PACKAGE_ROOT/deploy"
 cp -R "$REPO_ROOT/scripts/arm64" "$PACKAGE_ROOT/scripts/arm64"
 cp -R "$REPO_ROOT/docs" "$PACKAGE_ROOT/docs"
@@ -40,5 +41,5 @@ if [ -f "$REPO_ROOT/package-lock.json" ]; then
   cp "$REPO_ROOT/package-lock.json" "$PACKAGE_ROOT/package-lock.json"
 fi
 
-tar -czf "$ARCHIVE_PATH" -C "$REPO_ROOT/dist" orangecore-arm64-kiosk-mvp
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$ARCHIVE_PATH" -C "$REPO_ROOT/dist" orangecore-arm64-kiosk-mvp
 echo "Created $ARCHIVE_PATH"

@@ -55,8 +55,17 @@ if [ -z "$CHROME_BIN" ]; then
   exit 1
 fi
 
+CHROMIUM_WINDOW_ARGS=(--window-position=0,0)
+if command -v xrandr >/dev/null 2>&1; then
+  WINDOW_SIZE="$(xrandr --current | sed -n 's/.* current \([0-9][0-9]*\) x \([0-9][0-9]*\),.*/\1,\2/p' | head -n 1)"
+  if [ -n "$WINDOW_SIZE" ]; then
+    CHROMIUM_WINDOW_ARGS+=(--window-size="$WINDOW_SIZE")
+  fi
+fi
+
 exec "$CHROME_BIN" \
   --kiosk "$KIOSK_URL" \
+  "${CHROMIUM_WINDOW_ARGS[@]}" \
   --user-data-dir="$USER_DATA_DIR" \
   --no-first-run \
   --disable-infobars \

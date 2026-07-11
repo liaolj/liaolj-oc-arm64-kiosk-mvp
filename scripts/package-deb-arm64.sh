@@ -58,6 +58,7 @@ install -m 0755 "$EDGE_BINARY" "$PACKAGE_ROOT/opt/orangecore/bin/orangecore-edge
 printf '%s\n' "$PACKAGE_VERSION" > "$PACKAGE_ROOT/opt/orangecore/VERSION"
 cp -R "$WEB_DIST/." "$PACKAGE_ROOT/opt/orangecore/web/"
 install -m 0644 "$REPO_ROOT/config/device.example.yaml" "$PACKAGE_ROOT/opt/orangecore/config/device.example.yaml"
+install -m 0644 "$REPO_ROOT/config/io.env.example" "$PACKAGE_ROOT/opt/orangecore/config/io.env.example"
 cp -R "$REPO_ROOT/docs/." "$PACKAGE_ROOT/opt/orangecore/docs/"
 install -m 0644 "$REPO_ROOT/README.md" "$PACKAGE_ROOT/opt/orangecore/docs/README.md"
 install -m 0755 "$REPO_ROOT/deploy/scripts/orangecore-kiosk-browser.sh" "$PACKAGE_ROOT/usr/local/bin/orangecore-kiosk-browser.sh"
@@ -77,7 +78,7 @@ Depends: adduser, ca-certificates, curl, dbus-x11, fonts-noto-cjk, systemd, uncl
 Recommends: chromium-browser | chromium
 Description: OrangeCore ARM64 text-mode Chromium kiosk
  Installs the OrangeCore Edge service, kiosk web application, systemd units,
- and device verification tools for Ubuntu 24.04 ARM64 systems.
+ BL237 N2161 IO control UI, and device verification tools for ARM64 systems.
 EOF
 
 install -m 0755 "$REPO_ROOT/packaging/debian/postinst" "$PACKAGE_ROOT/DEBIAN/postinst"

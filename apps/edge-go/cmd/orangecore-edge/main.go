@@ -1,20 +1,24 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 )
 
-const version = "0.1.0"
+const version = "0.3.1"
 
 var startedAt = time.Now().UTC()
 
@@ -36,10 +40,38 @@ type deviceStatusResponse struct {
 }
 
 func main() {
+	if err := run(); err != nil {
+		log.Printf("orangecore-edge stopped with error: %v", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	addr := flag.String("addr", envOrDefault("ORANGECORE_EDGE_ADDR", ":8080"), "HTTP listen address")
 	webDir := flag.String("web", envOrDefault("ORANGECORE_WEB_DIR", "../web/dist"), "web dist directory")
 	kioskURL := flag.String("kiosk-url", envOrDefault("ORANGECORE_KIOSK_URL", "http://127.0.0.1:8080"), "kiosk URL shown in diagnostics")
 	flag.Parse()
+	ioConfig, err := loadIORuntimeConfig()
+	if err != nil {
+		return err
+	}
+	adapter := newSysVIOAdapter(newSystemSHMOps(), ioAdapterConfig{
+		Enabled:          ioConfig.Enabled,
+		AllowedAddresses: ioConfig.AllowedAddresses,
+		ExpectedModule:   ioConfig.ExpectedModule,
+		KeyPath:          ioConfig.KeyPath,
+		ProjectID:        ioConfig.ProjectID,
+	})
+	controller := newIOController(adapter, ioConfig)
+	var monitor *ioMonitor
+	if ioConfig.Enabled {
+		initializeContext, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		if err := controller.Initialize(initializeContext); err != nil {
+			log.Printf("IO startup all-off deferred because transport is unavailable: %v", err)
+		}
+		cancel()
+		monitor = startIOMonitor(controller, defaultIOMonitorInterval)
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", jsonHandler(func() healthResponse {
@@ -62,6 +94,7 @@ func main() {
 			EdgeAddress: *addr,
 		}
 	}))
+	registerIOHTTPHandlers(mux, controller)
 	mux.HandleFunc("/", staticOrDiagnosticHandler(*webDir))
 
 	server := &http.Server{
@@ -70,10 +103,34 @@ func main() {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	log.Printf("orangecore-edge version=%s addr=%s web=%s", version, *addr, *webDir)
-	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		log.Fatalf("server failed: %v", err)
+	log.Printf("orangecore-edge version=%s addr=%s web=%s io_enabled=%v io_transport=sysv-shm", version, *addr, *webDir, ioConfig.Enabled)
+	serverErrors := make(chan error, 1)
+	go func() {
+		err := server.ListenAndServe()
+		if errors.Is(err, http.ErrServerClosed) {
+			err = nil
+		}
+		serverErrors <- err
+	}()
+
+	signalContext, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+	var serveErr error
+	select {
+	case <-signalContext.Done():
+	case serveErr = <-serverErrors:
 	}
+
+	shutdownContext, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
+	shutdownErr := server.Shutdown(shutdownContext)
+	cancelShutdown()
+	monitorContext, cancelMonitor := context.WithTimeout(context.Background(), 2*time.Second)
+	monitorErr := monitor.Stop(monitorContext)
+	cancelMonitor()
+	closeContext, cancelClose := context.WithTimeout(context.Background(), 3*time.Second)
+	closeErr := controller.Close(closeContext)
+	cancelClose()
+	return errors.Join(serveErr, shutdownErr, monitorErr, closeErr)
 }
 
 func envOrDefault(key string, fallback string) string {
@@ -140,7 +197,7 @@ func writeDiagnosticPage(w http.ResponseWriter, webDir string) {
     <h1>OrangeCore Edge Service 已启动</h1>
     <p>当前未找到 Web 构建目录：<code>%s</code></p>
     <p>请先运行 <code>npm run build:web</code>，或在设备端将前端产物复制到 <code>/opt/orangecore/web</code>。</p>
-    <p>API 检查：<code>/api/health</code>、<code>/api/device/status</code></p>
+    <p>API 检查：<code>/api/health</code>、<code>/api/device/status</code>、<code>/api/io/status</code></p>
   </main>
 </body>
 </html>`, webDir)

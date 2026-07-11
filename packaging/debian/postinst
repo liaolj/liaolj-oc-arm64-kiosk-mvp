@@ -37,6 +37,10 @@ if [ ! -f "$APP_ROOT/config/device.yaml" ]; then
   cp "$APP_ROOT/config/device.example.yaml" "$APP_ROOT/config/device.yaml"
 fi
 
+# Deliberately do not create io.env here. The packaged example keeps IO writes
+# disabled, and an operator must explicitly create the active configuration
+# after confirming the connected loads are safe.
+
 {
   printf 'installedAt=%s\n' "$(date -Is)"
   printf 'packageVersion=%s\n' "$(cat "$APP_ROOT/VERSION" 2>/dev/null || printf unknown)"
@@ -51,6 +55,10 @@ systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target 
 
 if ! command -v chromium >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1; then
   echo "WARNING: Chromium is not installed. Install chromium-browser before rebooting." >&2
+fi
+
+if [ ! -f "$APP_ROOT/config/io.env" ]; then
+  echo "OrangeCore IO writes remain disabled. Review $APP_ROOT/docs/IO_CONTROL.md before enabling them."
 fi
 
 echo "OrangeCore kiosk installed. Reboot the device, then run: sudo orangecore-kiosk-check"

@@ -1,12 +1,12 @@
-# Codex Goal：Phase 0 - ARM64 TextMode Kiosk Boot MVP
+# Codex Goal：Phase 0.3 - ARM64 TextMode Kiosk + N2161 DO Test
 
 ## Goal 名称
 
-Phase 0：ARM64 TextMode Kiosk Boot MVP
+Phase 0.3：ARM64 TextMode Kiosk + N2161 DO Test
 
 ## 背景
 
-当前仓库用于验证 OrangeCore ARM64 嵌入式设备启动链路。设备原系统可能带完整 GUI，但本阶段目标是不进入完整桌面，而是从 text mode 启动后自动进入 Chromium Kiosk 页面。
+当前仓库已完成 TextMode Kiosk 启动闭环。本阶段在保留该闭环的基础上，增加 GUI 到 BL237 N2161 16 路 DO 的最小安全控制路径。
 
 ## 目标
 
@@ -19,6 +19,8 @@ systemd multi-user.target
   → xinit/Xorg
   → Chromium Kiosk
   → http://127.0.0.1:8080
+  → Edge IOController
+  → SysV SHM / iolibn / N2161
 ```
 
 ## 任务清单
@@ -35,6 +37,9 @@ systemd multi-user.target
 - 能显示 OrangeCore Kiosk 状态页面。
 - 能调用 `/api/health`。
 - 能调用 `/api/device/status`。
+- 能显示 16 路 DO 单独控制和流水灯测试。
+- 能在 19 寸、1920x1080 触控面板上以大卡片和图标完成主操作，不依赖 hover。
+- DO 卡片和流水灯进度以 `/api/io/status` 回读为准，写入期间不做乐观更新。
 - 能在 1024px 以上屏幕全屏显示。
 - 构建命令可通过。
 
@@ -45,6 +50,9 @@ systemd multi-user.target
 - 托管 Web 静态文件。
 - Web dist 缺失时提供诊断页。
 - 支持 linux/arm64 交叉编译。
+- 提供 `/api/io/status`、单路、流水灯、停止和全 OFF API；后端继续保留 `/api/io/chaser` 与 `chaser` 兼容名。
+- 严格校验共享内存 ABI、N2161 拓扑和 `1000-1015` 白名单。
+- 禁用状态只读，所有写操作串行。
 
 ### T4：设备启动配置
 
@@ -54,6 +62,7 @@ systemd multi-user.target
 - 设备安装脚本存在。
 - 设备检查脚本存在。
 - 禁用桌面和回滚路径有文档。
+- Edge 保持 host IPC namespace、`After=iolibn.service`，且不 `Requires` 厂商 unit。
 
 ### T5：CI 打包
 
@@ -61,6 +70,7 @@ systemd multi-user.target
 - GitHub Actions 能执行 Go test。
 - GitHub Actions 能生成 linux/arm64 二进制。
 - GitHub Actions 能打包产物。
+- CI 能运行 ABI 契约测试，并以 `CGO_ENABLED=0` 编译 linux/arm64。
 
 ### T6：文档一致性
 
@@ -68,6 +78,14 @@ systemd multi-user.target
 - PRD 与实现范围一致。
 - ARM64 设备配置手册与脚本一致。
 - Codex APP 初始化说明可直接作为后续 Prompt 使用。
+- IO API、ABI、安全边界、现场验收和回滚文档一致。
+
+### T7：N2161 现场验证
+
+- 安装后默认 `ORANGECORE_IO_ENABLED=false`。
+- 默认 disabled 下 `/api/io/status` 可读且 transport 为 `sysv-shm/ready`。
+- 安全测试负载上完成逐路 ON/OFF 与 3 轮、500 ms 流水灯。
+- 验证停止、刷新、Edge 重启后最终全 OFF，并由人工记录物理结果。
 
 ## 验证命令
 
@@ -82,6 +100,7 @@ npm run verify
 
 ```bash
 npm run typecheck:web
+npm run test:web
 npm run build:web
 npm run test:edge
 npm run build:edge:arm64
@@ -90,7 +109,7 @@ npm run build:edge:arm64
 设备端验证：
 
 ```bash
-VERSION=0.2.0
+VERSION=0.3.1
 sudo apt install "./orangecore-arm64-kiosk-mvp_${VERSION}_arm64.deb"
 sudo reboot
 sudo orangecore-kiosk-check
@@ -115,6 +134,8 @@ sudo orangecore-kiosk-check
 - [ ] ARM64 设备自动显示 Kiosk 页面。
 - [ ] `/api/health` 返回正常。
 - [ ] 回滚命令经过文档确认。
+- [ ] IO disabled 零写入预检通过。
+- [ ] 逐路与流水灯物理验收通过。
 
 ## 本轮本地执行记录
 
@@ -132,8 +153,8 @@ PATH="/Users/tuanwa/.local/go/bin:$PATH" npm run verify
 curl -fsS http://127.0.0.1:18080/api/health
 curl -fsS http://127.0.0.1:18080/api/device/status
 file dist/orangecore-edge-linux-arm64
-docker run --rm -v "$PWD:/workspace" -w /workspace ubuntu:24.04 dpkg-deb --info dist/orangecore-arm64-kiosk-mvp_0.2.0_arm64.deb
-tar -tzf dist/orangecore-arm64-kiosk-mvp-linux-arm64-v0.2.0.tar.gz | head
+docker run --rm -v "$PWD:/workspace" -w /workspace ubuntu:24.04 dpkg-deb --info dist/orangecore-arm64-kiosk-mvp_0.3.1_arm64.deb
+tar -tzf dist/orangecore-arm64-kiosk-mvp-linux-arm64-v0.3.1.tar.gz | head
 ```
 
 说明：`go --version` 不是 Go CLI 的合法参数，正确命令是 `go version`。当前交互式 shell 中 `which go` 指向 `/Users/tuanwa/.local/go/bin/go`，Codex 执行环境未自动带上该路径，所以验证命令显式补充了 `PATH`。
@@ -147,7 +168,7 @@ tar -tzf dist/orangecore-arm64-kiosk-mvp-linux-arm64-v0.2.0.tar.gz | head
 - 不新增数据库。
 - 不新增 MQTT。
 - 不新增 Docker/K3s。
-- 不新增真实设备协议。
+- 不新增 DI/AI/AO 或任意地址设备协议。
 - 不新增 AI 推理。
 
 ## 输出要求
